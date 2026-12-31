@@ -42,6 +42,34 @@ describe('task codes', () => {
 })
 
 describe('slack notes', () => {
+  it('keeps messages Slack groups under the one before, with the time stuck to the text', () => {
+    const grouped = `
+Alex Example  [8:05 AM]
+Horas Extras dia 28/06 - Total 0:30 — PLA 902, 1454
+[8:06 AM]Horas Extras dia 29/06 - Total 1:35 — PLA 903, 1377
+[8:06 AM]Horas Extras dia 30/06 - Total 2:13 — PLA 884, 904 (edited)
+`
+    const parsed = parseOvertime(grouped)
+    expect(parsed.errors).toEqual([])
+    expect(parsed.entries.map((entry) => [entry.day, entry.totalMinutes])).toEqual([
+      [28, 30],
+      [29, 95],
+      [30, 133],
+    ])
+    expect(parsed.entries[1]?.tasks).toEqual(['PLA-903', 'PLA-1377'])
+  })
+
+  it('keeps a message the copy ran into the next time, and drops the author names', () => {
+    const runTogether = `Alex Example  [8:05 AM]Horas Extras dia 28/06 - Total 0:30 — PLA 902[8:06 AM]Horas Extras dia 29/06 - Total 1:35 — PLA 903
+Sam Sample  [9:00 AM]
+Horas Extras dia 30/06 - Total 1:00 — APP 1`
+    const parsed = parseOvertime(runTogether)
+    expect(parsed.errors).toEqual([])
+    expect(parsed.entries.map((entry) => entry.day)).toEqual([28, 29, 30])
+    expect(parsed.entries[0]?.tasks).toEqual(['PLA-902'])
+    expect(parsed.entries[2]?.tasks).toEqual(['APP-1'])
+  })
+
   it('parses the month and ignores names, timestamps, and edited markers', () => {
     const parsed = parseOvertime(notes)
     expect(parsed.errors).toEqual([])
