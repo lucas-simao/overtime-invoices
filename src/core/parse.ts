@@ -2,14 +2,34 @@ import { daysInMonth } from './dates'
 import { type DateRead, readDate, readTime, remainder } from './read-time'
 import type { DayEntry } from './types'
 
+const SLACK_TIME = /\[\d{1,2}:\d{2}\s*[AP]M\]/i
+
+/**
+ * Slack puts a time like [8:06 AM] after the author's name, or alone in front of a message it groups under
+ * the one before. Each time starts a new line; what came before it is the name and goes, unless it has a date
+ * (a message the copy ran into the time).
+ */
+function splitSlackTimes(text: string): string {
+  return text
+    .split('\n')
+    .flatMap((line) => {
+      const [before, ...after] = line.split(SLACK_TIME)
+      if (after.length === 0) return [line]
+      return [...(readDate(before) ? [before] : []), ...after]
+    })
+    .join('\n')
+}
+
 export function normalizeNotes(raw: string): string {
-  return raw
+  const cleaned = raw
     .replace(/\r\n/g, '\n')
     .replace(/\(edited\)/gi, '')
     .replace(/Sent using @\S+/gi, '')
-    .replace(/^.*\[\d{1,2}:\d{2}\s*[AP]M\].*$/gim, '')
-    // Slack copies can run several messages together on one line.
-    .replace(/(\S)[ \t]*(?=Horas Extras dia\b)/gi, '$1\n')
+  return (
+    splitSlackTimes(cleaned)
+      // Slack copies can run several messages together on one line.
+      .replace(/(\S)[ \t]*(?=Horas Extras dia\b)/gi, '$1\n')
+  )
 }
 
 /**
